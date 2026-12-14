@@ -1,4 +1,4 @@
-﻿// --------------------------------------------------------------------------
+// --------------------------------------------------------------------------
 // Gurux Ltd
 //
 // Copyright (c) Gurux Ltd.
@@ -70,7 +70,7 @@ int CGXV44Decoder::Notify(GX_V44_OPERATION operation, unsigned long index, unsig
 #endif
 int CGXV44Decoder::Append(unsigned char value)
 {
-    if (m_History.GetSize() >= m_Options.HistoryLimit) { return GX_COMPRESSION_INVALID_DATA; }
+    if (m_Options.Mode == GX_V44_MODE_STREAM && m_History.GetSize() >= m_Options.HistoryLimit) { return GX_COMPRESSION_INVALID_DATA; }
     return m_History.SetUInt8(value) == 0 ? 0 : GX_COMPRESSION_OUTOFMEMORY;
 }
 void CGXV44Decoder::AddString(unsigned int length, unsigned long position)
@@ -216,6 +216,8 @@ int CGXV44Decoder::Decode(CGXByteBuffer* input, FILE* inputFile, CGXByteBuffer* 
         {
             reader.Align();
             if (reader.Error != 0) { break; }
+            if (m_Options.Mode == GX_V44_MODE_PACKET && reader.Peek(peek))
+            { ret = GX_COMPRESSION_INVALID_DATA; break; }
             ret = GXWriteHistory(m_History, written, output, outputFile);
             if (ret != 0) { break; }
             written = m_History.GetSize(); flushed = true;
@@ -248,6 +250,8 @@ int CGXV44Decoder::Decode(CGXByteBuffer* input, FILE* inputFile, CGXByteBuffer* 
         }
         else if (code == 3)
         {
+            if (m_Options.Mode == GX_V44_MODE_PACKET)
+            { ret = GX_COMPRESSION_INVALID_DATA; break; }
             ret = GXWriteHistory(m_History, written, output, outputFile);
             if (ret != 0) { break; }
             written = 0; Reset();

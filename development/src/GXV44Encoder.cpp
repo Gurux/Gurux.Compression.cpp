@@ -1,4 +1,4 @@
-﻿// --------------------------------------------------------------------------
+// --------------------------------------------------------------------------
 // Gurux Ltd
 //
 // Copyright (c) Gurux Ltd.
@@ -92,19 +92,21 @@ int CGXV44Encoder::Notify(GX_V44_OPERATION op, unsigned long index, unsigned int
 int CGXV44Encoder::EncodeBlock(const unsigned char* input, unsigned long count, bool flush, CGXBitArray& bits)
 {
     bits.Clear(); Reset();
-    unsigned long history = 0, end = std::min(count, m_Options.HistoryLimit);
+    unsigned long history = 0, end = m_Options.Mode == GX_V44_MODE_PACKET ? count : std::min(count, m_Options.HistoryLimit);
     GX_V44_OPERATION previous = GX_V44_ORDINAL;
     GX_TRACE(Notify(GX_V44_START, 0, 0, input, count, bits));
     unsigned long i = 0;
     while (i < count)
     {
-        if (i == end || 4 + m_Nodes.size() >= m_Options.MaxCodewords)
+        if (m_Options.Mode == GX_V44_MODE_STREAM &&
+            (i == end || 4 + m_Nodes.size() >= m_Options.MaxCodewords))
         {
             GX_TRY(bits.Add(1, 1)); GX_TRY(bits.Add(3, m_CodewordSize));
             Reset(); history = i; end = i + std::min(m_Options.HistoryLimit, count - i);
             previous = GX_V44_NONE;
             GX_TRACE(Notify(GX_V44_REINIT, i, 0, input, count, bits));
         }
+        bool canAdd = 4 + m_Nodes.size() < m_Options.MaxCodewords;
         unsigned char ch = input[i]; ++history;
         int best = -1;
         unsigned int matchedLength = 0, tail = 0;
@@ -142,8 +144,12 @@ int CGXV44Encoder::EncodeBlock(const unsigned char* input, unsigned long count, 
 #ifdef COMPRESSION_TRACE
             node.Value = GXDiagnostic(input + i, 1, m_Options.Hex);
 #endif
-            if (i + 1 < count) { Link(0, ch, node.Codeword); }
-            m_Nodes.push_back(node); previous = GX_V44_ORDINAL; ++i;
+            if (canAdd)
+            {
+                if (i + 1 < count) { Link(0, ch, node.Codeword); }
+                m_Nodes.push_back(node);
+            }
+            previous = GX_V44_ORDINAL; ++i;
             GX_TRACE(Notify(GX_V44_ORDINAL, i, ch, input, count, bits));
             continue;
         }
@@ -168,7 +174,7 @@ int CGXV44Encoder::EncodeBlock(const unsigned char* input, unsigned long count, 
 #ifdef COMPRESSION_TRACE
         node.Value = GXDiagnostic(input + i, matchedLength + extension, m_Options.Hex);
 #endif
-        if (extension != 0 || matchedLength < static_cast<unsigned int>(m_Options.MaximumStringLength))
+        if (canAdd && (extension != 0 || matchedLength < static_cast<unsigned int>(m_Options.MaximumStringLength)))
         {
             Link(matched.Codeword, ch, node.Codeword); m_Nodes.push_back(node);
         }
@@ -208,6 +214,23 @@ int CGXV44Encoder::Compress(FILE* input, FILE* output)
     { return GX_COMPRESSION_INVALID_ARGUMENT; }
     try
     {
+        if (m_Options.Mode == GX_V44_MODE_PACKET)
+        {
+            CGXByteBuffer packet, encoded;
+            unsigned char buffer[256];
+            size_t count;
+            while ((count = std::fread(buffer, 1, sizeof(buffer), input)) != 0)
+            {
+                if (packet.Set(buffer, static_cast<unsigned long>(count)) != 0)
+                { return GX_COMPRESSION_OUTOFMEMORY; }
+            }
+            if (std::ferror(input)) { return GX_COMPRESSION_IO_ERROR; }
+            GX_TRY(Compress(packet, encoded));
+            if (encoded.GetSize() != 0 &&
+                std::fwrite(encoded.GetData(), 1, encoded.GetSize(), output) != encoded.GetSize())
+            { return GX_COMPRESSION_IO_ERROR; }
+            return 0;
+        }
         const unsigned long capacity = std::min(m_Options.HistoryLimit, 65536UL);
         CGXByteBuffer block;
         if (block.Capacity(capacity) != 0) { return GX_COMPRESSION_OUTOFMEMORY; }

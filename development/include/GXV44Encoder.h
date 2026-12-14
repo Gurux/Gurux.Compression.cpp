@@ -82,7 +82,7 @@ public:
      * @return GX_COMPRESSION_ERROR; input and output must be different objects.
      * @note Output can be partial on error. Reuse after failure starts cleanly. */
     int Compress(CGXByteBuffer& input, CGXByteBuffer& output);
-    /** @brief Compresses binary files using at most min(HistoryLimit,65536) input bytes.
+    /** @brief Buffers a complete Packet, or at most min(HistoryLimit,65536) Stream bytes.
      * @param input Readable binary file, nonnull and distinct from output.
      * @param output Writable binary file. Neither file is closed or flushed.
      * @return GX_COMPRESSION_ERROR; output may be partial on failure.

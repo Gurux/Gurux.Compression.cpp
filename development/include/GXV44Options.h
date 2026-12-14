@@ -1,4 +1,4 @@
-﻿// --------------------------------------------------------------------------
+// --------------------------------------------------------------------------
 // Gurux Ltd
 //
 // Copyright (c) Gurux Ltd.
@@ -60,6 +60,13 @@ enum GX_V44_ORDINAL_SIZE
     GX_V44_ORDINAL_SIZE_8 = 8 /**< Eight-bit binary ordinals. */
 };
 
+/** @brief Operation mode, matching .NET numeric values. */
+enum GX_V44_COMPRESSION_MODE
+{
+    GX_V44_MODE_STREAM = 0, /**< Bounded history with REINIT controls. */
+    GX_V44_MODE_PACKET = 1 /**< Independent packet per call; freezes a full dictionary. */
+};
+
 /** @brief Negotiated V.44 limits; codecs retain an independent value copy. */
 struct CGXV44Options
 {
@@ -67,7 +74,8 @@ struct CGXV44Options
     GX_V44_ORDINAL_SIZE DefaultOrdinalSize; /**< Initial ordinal width, 7..8. */
     unsigned int MaxCodewords; /**< Dictionary limit including four controls, 256..65535. */
     GX_V44_MAXIMUM_STRING_LENGTH MaximumStringLength; /**< Supported values: 46, 78, 142, 255 bytes. */
-    unsigned long HistoryLimit; /**< Maximum bytes between REINIT controls, 512..2147483647. */
+    unsigned long HistoryLimit; /**< Stream history bound; ignored for Packet. */
+    GX_V44_COMPRESSION_MODE Mode; /**< Packet by default. Rebuild consumers after this layout extension. */
 #ifdef COMPRESSION_TRACE
     bool Hex; /**< Format diagnostic values as hexadecimal when true. */
 #endif

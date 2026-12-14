@@ -1,4 +1,4 @@
-﻿// --------------------------------------------------------------------------
+// --------------------------------------------------------------------------
 // Gurux Ltd
 //
 // Copyright (c) Gurux Ltd.
@@ -91,7 +91,7 @@ public:
      * @param output Writable nonnull file; completed history blocks may be written
      * before malformed input is detected. The file is not flushed or closed.
      * @return GX_COMPRESSION_ERROR, including cancellation and I/O failure.
-     * @note Memory is bounded by HistoryLimit and MaxCodewords; no timeout. */
+     * @note Stream history is bounded by HistoryLimit; Packet retains the complete decoded packet. No timeout. */
     int Decompress(FILE* input, FILE* output);
 };
 #endif

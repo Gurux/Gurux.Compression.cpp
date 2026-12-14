@@ -3,6 +3,27 @@
 V.44 compression and decompression for C++98 and newer, compatible with
 Gurux.Compression.Net. Requires CMake 3.10 or newer and a C++ compiler.
 
+
+## Packet and Stream modes
+
+Packet is the default, matching Gurux.Compression.Net. Each compression or
+decompression call processes one complete independent packet; repeated calls
+start with a fresh dictionary. A full dictionary freezes while existing strings
+and extensions remain usable. Packet ignores the Stream history limit, forbids
+REINIT and requires the input to end immediately after zero-padded FLUSH.
+The mode is negotiated out of band and must match at both peers.
+
+Stream preserves the previous bounded-history behavior: history or dictionary
+exhaustion emits REINIT. Select Stream explicitly to decode older Stream data.
+Stream I/O overloads follow the selected mode: Packet compression buffers the
+whole remaining input as one packet; Stream compression uses bounded blocks.
+Packet decoding retains the decoded packet as history, so callers should bound
+packet sizes. Stream decoding retains at most the configured history window.
+
+To select Stream, use `options.Mode = GX_V44_MODE_STREAM;` on `CGXV44Options`.
+
+`Mode` extends the options layout. Rebuild the library and consumers together.
+
 ## Getting started
 
 Place this repository in your application's `Gurux.Compression.cpp` directory.
